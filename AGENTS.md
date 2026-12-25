@@ -36,5 +36,5 @@
 
 ## 许可证与贡献
 
-- 许可证：MIT，见仓库根 `LICENSE`。
+- 许可证：MITNC-1.1（MIT + No Capture License），见仓库根 `LICENSE`。
 - 通过 GitHub Issues / Pull Request 提交，保持单个 PR 聚焦。

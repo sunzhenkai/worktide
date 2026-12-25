@@ -138,4 +138,4 @@ docs(readme): 补充安装说明
 
 ## 许可证
 
-[MIT](LICENSE)
+[MITNC-1.1](LICENSE)
