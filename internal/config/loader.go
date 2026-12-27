@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"fmt"
 	"log/slog"
 	"os"
@@ -39,7 +38,8 @@ func LoadFull() (*LoadResult, error) {
 // loadConfig 加载并合并多来源配置。
 //
 // 合并顺序（高 -> 低）：
-//   命令行标志 > 环境变量 > services.yaml > include 列表（按顺序） > config.yaml > 内置默认值
+//
+//	命令行标志 > 环境变量 > services.yaml > include 列表（按顺序） > config.yaml > 内置默认值
 func loadConfig(paths Paths) (*Config, []string, error) {
 	// 1. 内置默认值（最低优先级）。
 	cfg := Default()
@@ -199,7 +199,6 @@ func mergeConfigs(dst, src *Config) error {
 	if src.Backend.Enabled {
 		dst.Backend.Enabled = true
 	}
-	_ = bytes.NewBuffer // 防止 unused import 警告
 	return nil
 }
 

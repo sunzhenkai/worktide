@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -14,8 +15,8 @@ const servicesYAMLVersion = 1
 
 // servicesDoc 是 services.yaml 的顶层结构。
 type servicesDoc struct {
-	Version  int                      `yaml:"version"`
-	Services map[string]ServiceDef    `yaml:"services,omitempty"`
+	Version  int                   `yaml:"version"`
+	Services map[string]ServiceDef `yaml:"services,omitempty"`
 }
 
 // UpsertServiceDecl 把声明写入 services.yaml（原子替换：临时文件 + Rename）。
@@ -91,10 +92,23 @@ func writeServicesDoc(path string, doc *servicesDoc) error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return fmt.Errorf("写临时文件失败: %w", err)
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := replaceFile(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("rename 失败: %w", err)
 	}
 	slog.Debug("services.yaml 已更新", "path", path)
 	return nil
+}
+
+// replaceFile 用 tmp 替换 path。Windows 上 os.Rename 不能覆盖已存在目标，需先删除。
+func replaceFile(tmp, path string) error {
+	if err := os.Rename(tmp, path); err == nil {
+		return nil
+	} else if runtime.GOOS != "windows" {
+		return err
+	}
+	if rmErr := os.Remove(path); rmErr != nil && !os.IsNotExist(rmErr) {
+		return rmErr
+	}
+	return os.Rename(tmp, path)
 }

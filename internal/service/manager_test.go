@@ -70,11 +70,7 @@ func TestRegistryUpsertGetListDelete(t *testing.T) {
 
 func TestRunKillSleep(t *testing.T) {
 	m, _ := newTestManager(t)
-	rec, err := m.Run(RunOptions{
-		Name:    "sleep1",
-		Cwd:     t.TempDir(),
-		Command: ServiceCommand{Shell: true, Cmd: []string{"sleep 5"}},
-	})
+	rec, err := m.Run(longRunningRun("sleep1", t.TempDir()))
 	if err != nil {
 		t.Fatalf("Run 失败: %v", err)
 	}
@@ -105,19 +101,11 @@ func TestRunKillSleep(t *testing.T) {
 
 func TestRunDuplicateRejected(t *testing.T) {
 	m, _ := newTestManager(t)
-	_, err := m.Run(RunOptions{
-		Name:    "dup",
-		Cwd:     t.TempDir(),
-		Command: ServiceCommand{Shell: true, Cmd: []string{"sleep 3"}},
-	})
+	_, err := m.Run(longRunningRun("dup", t.TempDir()))
 	if err != nil {
 		t.Fatalf("首次 Run 失败: %v", err)
 	}
-	_, err2 := m.Run(RunOptions{
-		Name:    "dup",
-		Cwd:     t.TempDir(),
-		Command: ServiceCommand{Shell: true, Cmd: []string{"sleep 3"}},
-	})
+	_, err2 := m.Run(longRunningRun("dup", t.TempDir()))
 	if err2 == nil || !strings.Contains(err2.Error(), "already running") {
 		t.Errorf("同名应拒绝，实际: %v", err2)
 	}
@@ -125,20 +113,13 @@ func TestRunDuplicateRejected(t *testing.T) {
 
 func TestRunForceReplaces(t *testing.T) {
 	m, _ := newTestManager(t)
-	rec1, err := m.Run(RunOptions{
-		Name:    "svc",
-		Cwd:     t.TempDir(),
-		Command: ServiceCommand{Shell: true, Cmd: []string{"sleep 3"}},
-	})
+	rec1, err := m.Run(longRunningRun("svc", t.TempDir()))
 	if err != nil {
 		t.Fatalf("首次 Run 失败: %v", err)
 	}
-	rec2, err := m.Run(RunOptions{
-		Name:    "svc",
-		Cwd:     t.TempDir(),
-		Command: ServiceCommand{Shell: true, Cmd: []string{"sleep 3"}},
-		Force:   true,
-	})
+	opts := longRunningRun("svc", t.TempDir())
+	opts.Force = true
+	rec2, err := m.Run(opts)
 	if err != nil {
 		t.Fatalf("force Run 失败: %v", err)
 	}
@@ -152,11 +133,7 @@ func TestRunForceReplaces(t *testing.T) {
 func TestListReturnsDeclaredAndRunning(t *testing.T) {
 	m, _ := newTestManager(t)
 	// 启动一个服务。
-	_, err := m.Run(RunOptions{
-		Name:    "alive",
-		Cwd:     t.TempDir(),
-		Command: ServiceCommand{Shell: true, Cmd: []string{"sleep 3"}},
-	})
+	_, err := m.Run(longRunningRun("alive", t.TempDir()))
 	if err != nil {
 		t.Fatalf("Run 失败: %v", err)
 	}
@@ -184,11 +161,7 @@ func TestListReturnsDeclaredAndRunning(t *testing.T) {
 func TestClean(t *testing.T) {
 	m, _ := newTestManager(t)
 	// 启动一个 sleep 进程。
-	_, err := m.Run(RunOptions{
-		Name:    "tmp",
-		Cwd:     t.TempDir(),
-		Command: ServiceCommand{Shell: true, Cmd: []string{"sleep 3"}},
-	})
+	_, err := m.Run(longRunningRun("tmp", t.TempDir()))
 	if err != nil {
 		t.Fatalf("Run 失败: %v", err)
 	}

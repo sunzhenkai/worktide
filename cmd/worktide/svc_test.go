@@ -5,14 +5,35 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/sunzhenkai/worktide/internal/config"
 	"github.com/sunzhenkai/worktide/internal/service"
 )
 
+// syncBuffer 为并发读写提供互斥，避免 captureStdout 触发 race。
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 // captureStdout 临时把 stdout 重定向到管道并返回读取器。
-func captureStdout(t *testing.T) (*os.File, *bytes.Buffer, func()) {
+func captureStdout(t *testing.T) (*os.File, *syncBuffer, func()) {
 	t.Helper()
 	orig := os.Stdout
 	r, w, err := os.Pipe()
@@ -20,10 +41,10 @@ func captureStdout(t *testing.T) (*os.File, *bytes.Buffer, func()) {
 		t.Fatal(err)
 	}
 	os.Stdout = w
-	buf := &bytes.Buffer{}
+	buf := &syncBuffer{}
 	done := make(chan struct{})
 	go func() {
-		io.Copy(buf, r)
+		_, _ = io.Copy(buf, r)
 		close(done)
 	}()
 	cleanup := func() {
@@ -131,18 +152,36 @@ func TestParseRunArgsMissingCommand(t *testing.T) {
 	}
 }
 
-// TestSvcRunFlow 端到端：起一个 sleep 服务并验证 services.yaml 被写入。
-func TestSvcRunFlow(t *testing.T) {
+func isolateUserDirs(t *testing.T) {
+	t.Helper()
 	base := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", base)
-	t.Setenv("XDG_DATA_HOME", base)
 	t.Setenv("HOME", base)
+	t.Setenv("USERPROFILE", base)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(base, ".config"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(base, ".local", "share"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(base, ".cache"))
+	t.Setenv("AppData", filepath.Join(base, "AppData", "Roaming"))
+	t.Setenv("LocalAppData", filepath.Join(base, "AppData", "Local"))
+}
 
-	cfgDir := filepath.Join(base, "Library", "Application Support", "worktide")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
+func longRunningCLIArgs() []string {
+	if runtime.GOOS == "windows" {
+		return []string{"ping", "-n", "6", "127.0.0.1"}
+	}
+	return []string{"sleep", "5"}
+}
+
+// TestSvcRunFlow 端到端：起一个长驻服务并验证 services.yaml 被写入。
+func TestSvcRunFlow(t *testing.T) {
+	isolateUserDirs(t)
+	paths, err := config.ResolvePaths()
+	if err != nil {
+		t.Fatalf("ResolvePaths 失败: %v", err)
+	}
+	if err := paths.EnsureDirs(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte("backend:\n  enabled: true\n"), 0o600); err != nil {
+	if err := os.WriteFile(paths.ConfigFilePath(), []byte("backend:\n  enabled: true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -151,14 +190,14 @@ func TestSvcRunFlow(t *testing.T) {
 
 	root := newRootCmd()
 	root.AddCommand(newSvcCmd())
-	root.SetArgs([]string{"svc", "run", "testsleep", "--", "sleep", "3"})
+	root.SetArgs(append([]string{"svc", "run", "testsleep", "--"}, longRunningCLIArgs()...))
 	if err := root.Execute(); err != nil {
 		t.Fatalf("svc run 失败: %v / 输出: %s", err, out.String())
 	}
 	if !strings.Contains(out.String(), "started service") {
 		t.Errorf("输出应含 started service: %s", out.String())
 	}
-	if _, err := os.Stat(filepath.Join(cfgDir, "services.yaml")); err != nil {
+	if _, err := os.Stat(paths.ServicesFile()); err != nil {
 		t.Errorf("services.yaml 未写入: %v", err)
 	}
 	// 清理：kill。

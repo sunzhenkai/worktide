@@ -110,16 +110,10 @@ func (m *Manager) Status(name string) (*Entry, error) {
 		return entry, nil
 	}
 	entry.Record = rec
-	if isProcessAlive(rec.PID, rec.PGID) {
-		entry.Status = StatusRunning
+	entry.Status = statusFromRecord(rec)
+	if entry.Status == StatusRunning {
 		rec.LastStatus = StatusRunning
 	} else {
-		// 上次为 running 但进程已退出 → exited
-		if rec.LastStatus == StatusRunning {
-			entry.Status = StatusExited
-		} else {
-			entry.Status = StatusStale
-		}
 		rec.LastStatus = entry.Status
 		// 持久化更新后的状态（best-effort）。
 		_ = m.reg.Upsert(rec)
@@ -154,15 +148,10 @@ func (m *Manager) List() ([]*Entry, error) {
 		e := &Entry{Name: name, Decl: &d}
 		if rec, ok := byName[name]; ok {
 			e.Record = rec
-			if isProcessAlive(rec.PID, rec.PGID) {
-				e.Status = StatusRunning
+			e.Status = statusFromRecord(rec)
+			if e.Status == StatusRunning {
 				rec.LastStatus = StatusRunning
 			} else {
-				if rec.LastStatus == StatusRunning {
-					e.Status = StatusExited
-				} else {
-					e.Status = StatusStale
-				}
 				rec.LastStatus = e.Status
 				_ = m.reg.Upsert(rec)
 			}
@@ -175,14 +164,7 @@ func (m *Manager) List() ([]*Entry, error) {
 		if seen[name] {
 			continue
 		}
-		e := &Entry{Name: name, Record: rec}
-		if isProcessAlive(rec.PID, rec.PGID) {
-			e.Status = StatusRunning
-		} else if rec.LastStatus == StatusRunning {
-			e.Status = StatusExited
-		} else {
-			e.Status = StatusStale
-		}
+		e := &Entry{Name: name, Record: rec, Status: statusFromRecord(rec)}
 		out = append(out, e)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -253,13 +235,13 @@ func (m *Manager) Run(opts RunOptions) (*Record, error) {
 	_ = f.Close()
 
 	rec := &Record{
-		Name:      opts.Name,
-		PID:       cmd.Process.Pid,
-		PGID:      platformPGID(cmd),
-		Cwd:       cwd,
-		Command:   opts.Command,
-		LogPath:   logPath,
-		StartedAt: time.Now(),
+		Name:       opts.Name,
+		PID:        cmd.Process.Pid,
+		PGID:       platformPGID(cmd),
+		Cwd:        cwd,
+		Command:    opts.Command,
+		LogPath:    logPath,
+		StartedAt:  time.Now(),
 		LastStatus: StatusRunning,
 	}
 	if err := m.reg.Upsert(rec); err != nil {
@@ -384,6 +366,20 @@ func (m *Manager) reapOnExit(cmd *exec.Cmd, name string, rec *Record) {
 		}
 		_ = m.reg.Upsert(cur)
 	}
+}
+
+// statusFromRecord 根据进程存活情况推导服务状态。
+func statusFromRecord(rec *Record) Status {
+	if rec == nil {
+		return StatusStale
+	}
+	if isProcessAlive(rec.PID, rec.PGID) {
+		return StatusRunning
+	}
+	if rec.LastStatus == StatusRunning {
+		return StatusExited
+	}
+	return StatusStale
 }
 
 // platformPGID 在 Unix 上返回 cmd.Process.Pid（Setpgid 后 PGID=PID），在 Windows 上返回 0。

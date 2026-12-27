@@ -170,7 +170,6 @@ func (s *Services) HandleKey(key tools.Key) tools.Result {
 		s.moveCursor(-1)
 	case key.Type == tools.KeyRune && key.Rune == 'r':
 		s.doRestart()
-	case key.Type == tools.KeyRune && key.Rune == 'k' && false: // 不可达分支：上方已匹配 k
 	case key.Type == tools.KeyRune && key.Rune == 'K':
 		s.doKill(true)
 	case key.Type == tools.KeyRune && key.Rune == 's':

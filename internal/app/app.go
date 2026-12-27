@@ -11,11 +11,14 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
+	"time"
+
+	bolt "go.etcd.io/bbolt"
 
 	"github.com/sunzhenkai/worktide/internal/backend"
 	"github.com/sunzhenkai/worktide/internal/config"
+	"github.com/sunzhenkai/worktide/internal/service"
 	"github.com/sunzhenkai/worktide/internal/tools"
 	"github.com/sunzhenkai/worktide/internal/tools/builtin"
 	"github.com/sunzhenkai/worktide/internal/ui"
@@ -90,15 +93,17 @@ func runApplication(ctx context.Context, cfg *config.Config) error {
 		return fmt.Errorf("创建目录失败: %w", err)
 	}
 
-	// 1. 装配后端：按配置启用或降级。
+	// 1. 装配后端：按配置启用或降级。后端与服务管理器共用同一份 bbolt。
 	var be backend.Service
+	var db *bolt.DB
 	if cfg.Backend.Enabled {
-		svc, berr := backend.New(filepath.Join(paths.DataDir, "worktide.db"), slog.Default())
+		svc, berr := backend.New(paths.DataFile(), slog.Default())
 		if berr != nil {
 			slog.Warn("后端初始化失败，降级为无后端模式", "error", berr)
 			be = backend.NewDisabled()
 		} else {
 			be = svc
+			db = svc.DB()
 			defer func() { _ = svc.Close() }()
 		}
 	} else {
@@ -107,19 +112,33 @@ func runApplication(ctx context.Context, cfg *config.Config) error {
 	}
 	_ = be
 
+	if db == nil {
+		opened, oerr := bolt.Open(paths.DataFile(), 0o600, &bolt.Options{Timeout: 10 * time.Second})
+		if oerr != nil {
+			slog.Warn("服务数据库打开失败，服务工具将降级", "error", oerr)
+		} else {
+			db = opened
+			defer func() { _ = opened.Close() }()
+		}
+	}
+
+	var mgr *service.Manager
+	if db != nil {
+		m, merr := service.NewManager(db, cfg.Services, paths.DataDir)
+		if merr != nil {
+			slog.Warn("服务管理器初始化失败，服务工具将降级", "error", merr)
+		} else {
+			mgr = m
+		}
+	}
+
 	// 2. 注册中心与内置工具。
 	registry := tools.NewRegistry()
-	if err := builtin.RegisterAll(registry); err != nil {
+	if err := builtin.RegisterAll(registry, builtin.RegisterOptions{
+		Manager: mgr,
+		Paths:   paths,
+	}); err != nil {
 		slog.Warn("部分内置工具注册失败", "error", err)
-	}
-	// 为 sysinfo 注入目录路径。
-	if t, ok := lookupBuiltin(registry, "sysinfo"); ok {
-		t.SetPaths(builtin.SysPaths{
-			ConfigDir: paths.ConfigDir,
-			DataDir:   paths.DataDir,
-			CacheDir:  paths.CacheDir,
-			LogDir:    paths.LogDir,
-		})
 	}
 
 	// 3. 应用启用列表（config 已做未知 ID 过滤与空列表兜底）。
@@ -140,18 +159,6 @@ func runApplication(ctx context.Context, cfg *config.Config) error {
 		slog.Warn("释放工具资源时出错", "error", err)
 	}
 	return nil
-}
-
-// lookupBuiltin 在注册中心查找指定 ID 的工具。
-func lookupBuiltin(registry *tools.Registry, id string) (*builtin.SysInfo, bool) {
-	for _, t := range registry.EnabledTools() {
-		if t.Meta().ID == id {
-			if s, ok := t.(*builtin.SysInfo); ok {
-				return s, true
-			}
-		}
-	}
-	return nil, false
 }
 
 // initLogger 的实现见 logger.go。

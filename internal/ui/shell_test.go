@@ -219,15 +219,9 @@ func execCmd(cmd tea.Cmd) []tea.Msg {
 	if cmd == nil {
 		return nil
 	}
-	var msgs []tea.Msg
-	for {
-		msg := cmd()
-		if msg == nil {
-			break
-		}
-		msgs = append(msgs, msg)
-		// 单条命令通常返回 nil 或一个具体 Msg；避免无限循环。
-		break
+	msg := cmd()
+	if msg == nil {
+		return nil
 	}
-	return msgs
+	return []tea.Msg{msg}
 }

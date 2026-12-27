@@ -15,9 +15,16 @@ import (
 // RegisterAll 将所有内置工具登记到给定注册中心。
 // 重复 ID 会返回错误，调用方可据此决定是否致命。
 func RegisterAll(registry *tools.Registry, opts RegisterOptions) error {
+	sys := NewSysInfo()
+	sys.SetPaths(SysPaths{
+		ConfigDir: opts.Paths.ConfigDir,
+		DataDir:   opts.Paths.DataDir,
+		CacheDir:  opts.Paths.CacheDir,
+		LogDir:    opts.Paths.LogDir,
+	})
 	for _, t := range []tools.Tool{
 		NewWelcome(),
-		NewSysInfo(),
+		sys,
 		NewServices(opts.Manager, opts.Paths),
 	} {
 		if err := registry.Register(t); err != nil {

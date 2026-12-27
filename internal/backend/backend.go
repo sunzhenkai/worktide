@@ -179,6 +179,12 @@ func (s *DefaultService) KVDelete(bucket, key string) error {
 	})
 }
 
+// DB 返回底层 bbolt 句柄，供服务管理器等组件复用同一数据库。
+// 调用方不得关闭该句柄；生命周期由 Close 管理。
+func (s *DefaultService) DB() *bolt.DB {
+	return s.db
+}
+
 // Close 关闭数据库与所有在途任务。可多次调用。
 func (s *DefaultService) Close() error {
 	var dbErr error

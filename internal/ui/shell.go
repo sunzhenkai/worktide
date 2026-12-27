@@ -41,12 +41,11 @@ type Shell struct {
 	width, height int
 	narrow        bool
 
-	focus      Focus
-	cursor     int // 导航列表选中项
-	navItems   []tools.Meta
-	showHelp   bool
-	showSet    bool
-	statusLine string
+	focus    Focus
+	cursor   int // 导航列表选中项
+	navItems []tools.Meta
+	showHelp bool
+	showSet  bool
 
 	// 帮助文案（按当前 keymap 生成）。
 	helpText string
@@ -237,8 +236,7 @@ func (s *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		// 否则：路由到激活工具。
 		result := s.registry.DispatchKey(AdaptKey(msg))
-		switch result.Effect {
-		case tools.EffectQuit:
+		if result.Effect == tools.EffectQuit {
 			return s, tea.Quit
 		}
 		return s, nil
@@ -344,11 +342,12 @@ func (s *Shell) renderNav(width, height int) string {
 	for i, m := range s.navItems {
 		label := fmt.Sprintf("%d %s %s", i+1, m.Icon, m.Name)
 		label = strings.TrimSpace(label)
-		if i == s.cursor && s.focus == FocusNav {
+		switch {
+		case i == s.cursor && s.focus == FocusNav:
 			items = append(items, s.renderer.Theme().Style(theme.KeyNavActive).Render(label))
-		} else if m.ID == s.registry.ActiveID() {
+		case m.ID == s.registry.ActiveID():
 			items = append(items, s.renderer.Theme().Style(theme.KeyAccent).Render("› "+label))
-		} else {
+		default:
 			items = append(items, s.renderer.Theme().Style(theme.KeyNavItem).Render("  "+label))
 		}
 	}
