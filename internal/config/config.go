@@ -11,12 +11,12 @@ import (
 
 // Config 是 WorkTide 的运行时配置根结构。
 type Config struct {
-	Theme    ThemeConfig             `mapstructure:"theme"`
-	Keymap   KeymapConfig            `mapstructure:"keymap"`
-	Tools    ToolsConfig             `mapstructure:"tools"`
-	Backend  BackendConfig           `mapstructure:"backend"`
-	Include  []string                `mapstructure:"include"`
-	Services map[string]ServiceDef   `mapstructure:"services"`
+	Theme    ThemeConfig           `mapstructure:"theme"`
+	Keymap   KeymapConfig          `mapstructure:"keymap"`
+	Tools    ToolsConfig           `mapstructure:"tools"`
+	Backend  BackendConfig         `mapstructure:"backend"`
+	Include  []string              `mapstructure:"include"`
+	Services map[string]ServiceDef `mapstructure:"services"`
 }
 
 // ThemeConfig 定义主题相关配置。

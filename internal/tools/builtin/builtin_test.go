@@ -18,7 +18,7 @@ func TestRegisterAll(t *testing.T) {
 	for _, m := range r.All() {
 		ids[m.ID] = true
 	}
-	for _, want := range []string{"welcome", "sysinfo"} {
+	for _, want := range []string{"welcome", "sysinfo", "services"} {
 		if !ids[want] {
 			t.Errorf("应注册 %s", want)
 		}

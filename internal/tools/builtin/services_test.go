@@ -82,7 +82,8 @@ func TestServicesViewWithRunning(t *testing.T) {
 	_, err := m.Run(service.RunOptions{
 		Name:    "demo",
 		Cwd:     t.TempDir(),
-		Command: service.ServiceCommand{Shell: true, Cmd: []string{"sleep 3"}},
+		Command: longRunningCommand(),
+		Env:     longRunningEnv(),
 	})
 	if err != nil {
 		t.Fatalf("Run 失败: %v", err)
@@ -126,7 +127,8 @@ func TestServicesRefresh(t *testing.T) {
 	_, _ = m.Run(service.RunOptions{
 		Name:    "foo",
 		Cwd:     t.TempDir(),
-		Command: service.ServiceCommand{Shell: true, Cmd: []string{"sleep 2"}},
+		Command: longRunningCommand(),
+		Env:     longRunningEnv(),
 	})
 	defer m.Kill("foo", true)
 	s.refreshList()

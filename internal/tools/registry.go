@@ -91,12 +91,7 @@ func (r *Registry) ApplyEnabled(ctx context.Context, enabledIDs []string) ([]str
 	// 仅关闭之前真正初始化过的工具，避免对未初始化工具调用 Close。
 	allTools := make([]Tool, 0, len(r.all))
 	for _, t := range r.all {
-		if r.initialized[t.Meta().ID] {
-			allTools = append(allTools, t)
-		} else {
-			// 未初始化的工具也加入快照（供空列表回退使用），但不参与释放。
-			allTools = append(allTools, t)
-		}
+		allTools = append(allTools, t)
 	}
 	initializedSnapshot := make(map[string]bool, len(r.initialized))
 	for k, v := range r.initialized {

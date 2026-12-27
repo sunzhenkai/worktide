@@ -102,7 +102,7 @@ func Lookup(name string) *Theme {
 func (t *Theme) Styles() map[string]lipgloss.Style {
 	out := make(map[string]lipgloss.Style, len(t.styles))
 	for k, v := range t.styles {
-		out[k] = v.Copy()
+		out[k] = v
 	}
 	return out
 }
